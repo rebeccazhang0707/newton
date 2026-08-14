@@ -71,6 +71,7 @@ def apply_picking_force_kernel(
     body_mass: wp.array[float],
     body_inv_inertia: wp.array[wp.mat33],
     pick_effective_mass: wp.array[float],
+    pick_linear_only: wp.array[int],
 ):
     pick_body = pick_body_arr[0]
     if pick_body < 0:
@@ -109,20 +110,25 @@ def apply_picking_force_kernel(
     if force_mag > max_force:
         pick_force = pick_force * (max_force / force_mag)
 
-    pick_torque = wp.cross(offset, pick_force)
+    pick_torque = wp.vec3(0.0)
 
-    # The articulation-mass force limit can produce unstable torque on low-inertia
-    # links, so bound it using the picked body's own mass and inertia.
-    mass = body_mass[pick_body]
-    if mass > 0.0:
-        body_rotation = wp.transform_get_rotation(X_wb)
-        torque_body = wp.quat_rotate_inv(body_rotation, pick_torque)
-        angular_acceleration_body = body_inv_inertia[pick_body] * torque_body
-        rotational_acceleration_sq = wp.dot(torque_body, angular_acceleration_body) / mass
-        if not wp.isfinite(rotational_acceleration_sq):
-            pick_torque = wp.vec3(0.0)
-        elif rotational_acceleration_sq > max_acceleration * max_acceleration:
-            pick_torque = pick_torque * (max_acceleration / wp.sqrt(rotational_acceleration_sq))
+    # Bodies flagged linear-only are dragged by force at the attachment point alone;
+    # the lever-arm torque would spin thin links such as rope or rod segments.
+    if pick_linear_only[pick_body] == 0:
+        pick_torque = wp.cross(offset, pick_force)
+
+        # The articulation-mass force limit can produce unstable torque on low-inertia
+        # links, so bound it using the picked body's own mass and inertia.
+        mass = body_mass[pick_body]
+        if mass > 0.0:
+            body_rotation = wp.transform_get_rotation(X_wb)
+            torque_body = wp.quat_rotate_inv(body_rotation, pick_torque)
+            angular_acceleration_body = body_inv_inertia[pick_body] * torque_body
+            rotational_acceleration_sq = wp.dot(torque_body, angular_acceleration_body) / mass
+            if not wp.isfinite(rotational_acceleration_sq):
+                pick_torque = wp.vec3(0.0)
+            elif rotational_acceleration_sq > max_acceleration * max_acceleration:
+                pick_torque = pick_torque * (max_acceleration / wp.sqrt(rotational_acceleration_sq))
 
     wp.atomic_add(body_f, pick_body, wp.spatial_vector(pick_force, pick_torque))
 

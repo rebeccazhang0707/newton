@@ -217,6 +217,24 @@ class TestPickingSetup(unittest.TestCase):
         self.assertEqual(forces.shape[0], model.body_count)
         self.assertFalse(np.allclose(forces[0], np.zeros(6), atol=1e-9))
 
+    def test_set_linear_only_bodies_validation(self):
+        """set_linear_only_bodies() rejects out-of-range body indices and accepts an empty selection."""
+        model = _make_single_sphere_model(device="cpu")
+        picking = Picking(model)
+
+        for bodies in ([1], [-1]):
+            with self.subTest(bodies=bodies), self.assertRaisesRegex(IndexError, "out of range"):
+                picking.set_linear_only_bodies(bodies)
+
+        # The mask is updated in place so a captured graph keeps a valid pointer.
+        mask_ptr = picking._linear_only.ptr
+        for bodies in (None, [], [0]):
+            with self.subTest(bodies=bodies):
+                picking.set_linear_only_bodies(bodies)
+                expected = np.full(model.body_count, 1 if bodies else 0, dtype=np.int32)
+                assert_np_equal(picking._linear_only.numpy(), expected)
+                self.assertEqual(picking._linear_only.ptr, mask_ptr)
+
     def test_pick_max_acceleration_validation(self):
         """Picking rejects negative and non-finite acceleration limits."""
         model = _make_single_sphere_model(device="cpu")
@@ -388,6 +406,27 @@ def test_picking_torque_limit_cable(test: TestPickingSetup, device):
     test.assertLess(peak_angular_speed, 3.0)
 
 
+def test_picking_linear_only_drops_torque(test: TestPickingSetup, device):
+    """Picking a linear-only body applies the drag force without its lever-arm torque."""
+    model = _make_single_sphere_model(device=device, body_com=wp.vec3(0.0))
+    state = model.state()
+    picking = Picking(model, pick_stiffness=100.0, pick_damping=0.0, pick_max_acceleration=5.0)
+    picking.pick(state, wp.vec3(0.0, 0.0, -2.0), wp.vec3(0.0, 0.0, 1.0))
+    test.assertTrue(picking.is_picking())
+
+    default_wrench = _apply_picking_target(picking, state, (0.01, 0.0, -0.5))
+    test.assertGreater(float(np.linalg.norm(default_wrench[3:])), 0.0)
+
+    picking.set_linear_only_bodies([0])
+    linear_wrench = _apply_picking_target(picking, state, (0.01, 0.0, -0.5))
+    assert_np_equal(linear_wrench[:3], default_wrench[:3], tol=1.0e-6)
+    assert_np_equal(linear_wrench[3:], np.zeros(3), tol=1.0e-9)
+
+    # Clearing the selection restores the default torque-applying behavior.
+    picking.set_linear_only_bodies(None)
+    assert_np_equal(_apply_picking_target(picking, state, (0.01, 0.0, -0.5)), default_wrench, tol=1.0e-6)
+
+
 # Device-parameterized tests
 add_function_test(
     TestPickingSetup,
@@ -417,6 +456,12 @@ add_function_test(
     TestPickingSetup,
     "test_picking_torque_limit_cable",
     test_picking_torque_limit_cable,
+    devices=get_test_devices(),
+)
+add_function_test(
+    TestPickingSetup,
+    "test_picking_linear_only_drops_torque",
+    test_picking_linear_only_drops_torque,
     devices=get_test_devices(),
 )
 

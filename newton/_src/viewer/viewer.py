@@ -107,6 +107,7 @@ class ViewerBase(ABC):
         self.time = 0.0
         self.device = wp.get_device()
         self.picking_enabled = True
+        self._picking_linear_only_bodies: list[int] = []
         self._camera_speed = 4.0
 
         # Layer registry. The default layer is always present and has an
@@ -2006,6 +2007,29 @@ class ViewerBase(ABC):
             state: The current state of the simulation.
         """
         pass
+
+    def set_picking_linear_only_bodies(self, bodies: Sequence[int] | None) -> None:
+        """Restrict interactive picking on the given bodies to a translational drag.
+
+        Picking normally also applies the lever-arm torque of the drag force, which
+        spins thin links such as rope or rod segments. Bodies listed here receive the
+        force only, so a dragged chain follows the cursor without being wrenched.
+
+        The selection persists across :meth:`set_model` calls and is ignored by viewers
+        without interactive picking (for example the null and USD viewers).
+
+        Args:
+            bodies: Body indices to drag without torque. Pass ``None`` or an empty
+                sequence to restore the default behavior for all bodies.
+        """
+        self._picking_linear_only_bodies = list(bodies) if bodies is not None else []
+        self._sync_picking_linear_only()
+
+    def _sync_picking_linear_only(self) -> None:
+        """Push the linear-only body selection to the picking system, if there is one."""
+        picking = getattr(self, "picking", None)
+        if picking is not None:
+            picking.set_linear_only_bodies(self._picking_linear_only_bodies)
 
     @abstractmethod
     def close(self):

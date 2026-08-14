@@ -815,6 +815,7 @@ void main() {
                 self.camera.pos = PyVec3(0.0, 2.0, 10.0)
 
         self.picking = Picking(model, world_offsets=self.world_offsets)
+        self._sync_picking_linear_only()
         self.wind = Wind(model)
 
         if model is not None:

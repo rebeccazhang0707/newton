@@ -660,6 +660,7 @@ class ViewerGL(ViewerBase):
 
         self.picking = Picking(model, world_offsets=self.world_offsets)
         self.picking.visible_worlds_mask = self._visible_worlds_mask
+        self._sync_picking_linear_only()
         self.wind = Wind(model)
 
         # Precompile picking/raycast kernels to avoid JIT delay on first pick

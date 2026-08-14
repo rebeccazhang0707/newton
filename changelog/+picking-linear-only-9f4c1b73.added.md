@@ -1,0 +1,1 @@
+Add `Viewer.set_picking_linear_only_bodies()` to drag selected bodies with the picking force alone. Bodies in the selection do not receive the drag's lever-arm torque, so picking a rope or rod segment moves the chain without wrenching the segment.

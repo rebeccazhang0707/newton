@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 import warp as wp
@@ -81,6 +82,14 @@ class Picking:
 
         self._default_on_mouse_drag = None
 
+        # Per-body mask marking bodies that are dragged without lever-arm torque.
+        # Allocated once and updated in place so graph capture keeps a valid pointer.
+        self._linear_only = wp.zeros(
+            max(model.body_count, 1) if model else 1,
+            dtype=int,
+            device=model.device if model else "cpu",
+        )
+
         # Pre-compute effective mass per body for picking force clamping.
         # For articulated bodies, use the total articulation mass so that
         # picking a light link (e.g. fingertip) still allows enough force
@@ -118,9 +127,39 @@ class Picking:
                 self.model.body_mass,
                 self.model.body_inv_inertia,
                 self._pick_effective_mass,
+                self._linear_only,
             ],
             device=self.model.device,
         )
+
+    def set_linear_only_bodies(self, bodies: Sequence[int] | None) -> None:
+        """Restrict picking on the given bodies to a pure translational drag.
+
+        Picking normally also applies the lever-arm torque of the drag force, which
+        spins thin links such as rope or rod segments. Bodies listed here receive the
+        force only, so a dragged chain follows the cursor without being wrenched.
+
+        Args:
+            bodies: Body indices to drag without torque. Pass ``None`` or an empty
+                sequence to restore the default torque-applying behavior for all bodies.
+
+        Raises:
+            IndexError: If a body index is out of range for the model.
+        """
+        if self.model is None or self.model.body_count == 0:
+            return
+
+        mask = np.zeros(self.model.body_count, dtype=np.int32)
+        if bodies is not None:
+            indices = np.asarray(list(bodies), dtype=np.int32)
+            if indices.size:
+                if indices.min() < 0 or indices.max() >= self.model.body_count:
+                    raise IndexError(
+                        f"Body index out of range for a model with {self.model.body_count} bodies: "
+                        f"[{int(indices.min())}, {int(indices.max())}]"
+                    )
+                mask[indices] = 1
+        self._linear_only.assign(mask)
 
     @staticmethod
     def _compute_effective_mass(model: newton.Model) -> wp.array[float]:
