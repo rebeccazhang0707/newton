@@ -5,19 +5,20 @@
 # Example Shoelace
 #
 # A real shoe with a freshly tied -- but loose -- shoelace knot (the lace
-# curve is authored in its knotted pose). Two scripted "fingers" grab the bow
-# loops and pull them outward to cinch the knot tight, then let go and let
-# gravity settle the result, exactly like tightening your laces. Once the
-# bow has come to rest, the fingers return and UNTIE it the way bows are
-# meant to be untied: one lace end is pulled out sideways (its bight feeds
-# back through the wrap, leaving a slip knot), then the other, and the lace
-# ends up loose across the throat with the tails draped down the shoe.
+# curve is authored in its knotted pose). Two "fingers" pull the bow loops
+# outward with prescribed forces to cinch the knot, then let go and let gravity
+# settle the result, exactly like tightening your laces. Once
+# the bow has come to rest, the fingers return and UNTIE it the way bows are
+# meant to be untied: one lace end is pulled out sideways (its bight feeds back
+# through the wrap, leaving a slip knot), then the other, and the lace ends up
+# loose across the throat with the tails draped down the shoe.
 #
-# The only scripted element is the finger motion: grab, pull, give back a
-# little, let go. Everything else is plain simulation with one constant
-# material -- the lace's rest shape is a straight untwisted cord (braided
-# nylon has no knot memory; the authored knotted curve is just the initial
-# configuration), and the knot holds by contact and friction alone.
+# Only the finger force profiles are scripted: the grabbed lace segments retain
+# their mass and move exclusively in response to those external loads. Everything
+# else is plain simulation with one constant material -- the lace's rest shape is a
+# straight untwisted cord (braided nylon has no knot memory; the authored
+# knotted curve is just the initial configuration), and the knot holds by
+# contact and friction alone.
 #
 # The section of the lace threaded through the eyelets is pinned (it stands in
 # for the eyelet-held lacing); the visible shoe (model.usd) is display-only
@@ -57,9 +58,7 @@ STRETCH_DAMPING = 2.0e2
 # nylon cylinder. Use a small fraction of that solid-cylinder upper bound;
 # Dahl hysteresis below supplies the braid's rate-independent internal loss.
 BEND_STIFFNESS = 0.50
-BEND_DAMPING = 0.45  # rate-dependent loss; tames the freed tail's whip-crack, whose rolling
-# arrival otherwise flicks floor segments upward past the 0.8 m/s budget in the worst chaos
-# draws
+BEND_DAMPING = 0.45  # rate-dependent loss; tames the freed tail's whip-crack
 # Braided cord has rate-independent inter-yarn hysteresis. SolverVBD's Dahl cable model
 # supplies that physical bending friction without changing the rod's rest pose or velocities.
 DAHL_MAX_STRAIN = 0.20  # [rad] maximum persistent bend strain
@@ -80,49 +79,43 @@ COLLISION_GROUP = 1
 # Tightening schedule [s]: settle, grab both bow loops, pull outward to
 # cinch the knot, hold, release, and let gravity finish the job.
 SETTLE_END = 0.6  # authored pose settles
-TIGHTEN_END = 2.6  # loops pulled outward
-RELEASE_TIME = 3.1  # grips let go after a short hold
+TIGHTEN_END = 1.6  # loops pulled outward
+RELEASE_TIME = 2.1  # grips let go after a short hold
 
-# Bow-loop grab regions (point ranges on the authored knotted curve) and pull.
+# Bow-loop grab regions (point ranges on the authored knotted curve).
 LOOP_GRAB_LEFT = (53, 58)
 LOOP_GRAB_RIGHT = (392, 397)
-PULL_DISTANCE = 0.028  # how far each loop is drawn outward [m]
-PULL_LIFT = 0.006  # slight upward component so the loops clear the throat [m]
 
 # Untie schedule [s]: once the tightened bow has rested, pull one lace end out
 # sideways to unravel its bight, then the other -- a bow unties by its tails.
-UNTIE_FIRST_START = 4.0
-UNTIE_FIRST_END = 6.2
-UNTIE_SECOND_START = 6.7
-UNTIE_SECOND_END = 8.9
+UNTIE_FIRST_START = 3.0
+UNTIE_FIRST_END = 4.2
+UNTIE_SECOND_START = 5.2
+UNTIE_SECOND_END = 6.4
 UNTIE_SETTLE = 1.4  # post-untie drape
 TAIL_GRAB_FIRST = (446, 450)  # first pulled end (point range)
 TAIL_GRAB_SECOND = (0, 4)  # second pulled end
-# Lace kept slack so the kinematic pull can never draw the chain bar-taut
-# against the pinned lacing (an overdraw stores huge stretch that whips the
-# tail ballistically on release). The first pull runs closer to its budget:
-# it must send its bight fully through the wrap for the knot to release.
-UNTIE_RESERVE_FIRST = 0.02  # the first draw must send its bight fully through the wrap at
-# peak: at 0.045 the apex rode only 60 mm up the wrap and sprang back still threaded
-UNTIE_RESERVE_SECOND = 0.055
-
 UNTIE_HOLD = 0.3  # [s] fingertip stays at the end of each pull before releasing
-UNTIE_RELAX = 0.6  # [s] duration of the hand's tension-releasing return
-UNTIE_RELAX_DISTANCE = 0.06  # [m] slack returned before the fingertip opens
-LOOP_RELAX = 0.4  # [s] the loop grips also relax before opening, like the tail grips
-LOOP_RELAX_DISTANCE = 0.012  # [m] otherwise the chain's stored draw residual recoils as a snap
-GRIP_CLOSE = 0.15  # [s] the fingers close before the hand moves: flipping a resting segment
-# kinematic in one substep dumps the whole joint correction on the free tip stub beyond the
-# pinch, which flicks at ~3 m/s; ramping the inverse mass while the drive waits closes softly
+UNTIE_RELAX = 0.6  # [s] duration of the force ramp-down
+# Hand loads. Only their time profiles and directions are prescribed; no
+# position or velocity target is evaluated against the simulated lace.
+TIGHTEN_FORCE_RAMP = 1.0  # [s]
+UNTIE_FORCE_RAMP = 1.0  # [s]
+TIGHTEN_FORCE = 0.1  # [N] per finger
+UNTIE_FORCE = 0.1  # [N] per finger
+MIN_TIGHTEN_OUTWARD_DISPLACEMENT = 0.012  # [m] per grabbed loop region
 
 
 # Invisible "foot" capsule filling the collar opening -- the shoe is worn
 # while its laces are tightened. Axis along the shoe, top just below the
 # collar rim: released loops rest on the tongue instead of pouring into an
-# empty shoe.
-FOOT_CENTER = (-0.010, 0.075, 0.080)
+# empty shoe. The heel counter closes in at y ~= 0.11 and the shell's rear
+# skin sits at y ~= 0.14 on this axis, so the rear cap has to stay ahead of
+# both: further back it pushes out through the heel and a draped tail can
+# land on collider hanging outside the shoe.
+FOOT_CENTER = (-0.01, 0.060, 0.075)
 FOOT_RADIUS = 0.025
-FOOT_HALF_LENGTH = 0.05
+FOOT_HALF_LENGTH = 0.04
 
 # Median sRGB of the two lace UV rectangles at the bottom of the backup albedo.
 CABLE_COLOR = (112.0 / 255.0, 65.0 / 255.0, 39.0 / 255.0)
@@ -131,9 +124,9 @@ EYELET_COLOR = (0.20, 0.125, 0.03)  # dark bronze tint multiplied by the eyelets
 EYELET_ROUGHNESS = 0.40
 EYELET_METALLIC = 0.45
 
-# Curve telemetry around each tail pickup. The local neighborhood follows the
-# kinematic fingertip by design; motion outside it exposes a tension impulse
-# transmitted into the rest of the lace (the visible "pop").
+# Curve telemetry around each tail pickup. The local neighborhood receives the
+# applied hand force; motion outside it exposes a tension impulse transmitted
+# into the rest of the lace (the visible "pop").
 PICKUP_TELEMETRY_DURATION = 0.35  # a pickup shock is impulsive; a longer window overlaps the
 # OTHER tail's scheduled drop (7.9 s falls inside a 0.75 s window from the 7.5 s pickup) and
 # attributes that fall to the pickup
@@ -396,60 +389,60 @@ def _filter_rod_neighbors(builder: newton.ModelBuilder, bodies: list[int], windo
 
 
 @wp.kernel
-def _drive_moves(
-    grab_bodies: wp.array[wp.int32],
-    move_t0: wp.array[wp.float32],
-    move_t1: wp.array[wp.float32],
-    key_offset: wp.array[wp.int32],
-    key_count: wp.array[wp.int32],
-    key_times: wp.array[wp.float32],
-    key_positions: wp.array[wp.vec3],
-    start_positions: wp.array[wp.vec3],
-    start_rotations: wp.array[wp.quat],
-    lift_bulge: wp.array[wp.float32],
-    elapsed: wp.array[wp.float32],
-    substep_offset: float,
-    body_q0: wp.array[wp.transform],
-    body_q1: wp.array[wp.transform],
+def _apply_pull_forces(
+    grab_bodies: wp.array[wp.int32],  # Flattened body indices in every grab region.
+    grab_offset: wp.array[wp.int32],  # First body index for each move.
+    grab_count: wp.array[wp.int32],  # Number of bodies sharing each move's force.
+    move_t0: wp.array[wp.float32],  # Force start time for each move [s].
+    move_t1: wp.array[wp.float32],  # Force end time for each move [s].
+    force_directions: wp.array[wp.vec3],  # Unit pull directions in world space.
+    force_magnitudes: wp.array[wp.float32],  # Peak force for each move [N].
+    ramp_up: wp.array[wp.float32],  # Force engagement duration [s].
+    ramp_down: wp.array[wp.float32],  # Force release duration [s].
+    elapsed: wp.array[wp.float32],  # Frame-start elapsed time [s].
+    substep_offset: float,  # Time from frame start to this substep [s].
+    body_f: wp.array[wp.spatial_vector],  # External body wrenches [N, N·m].
+    peak_forces: wp.array[wp.float32],  # Peak force applied by each move [N].
 ):
+    """Apply open-loop hand forces with smooth engagement and release."""
     tid = wp.tid()
     time = elapsed[0] + substep_offset
     t0 = move_t0[tid]
-    if time < t0 or time > move_t1[tid]:
+    t1 = move_t1[tid]
+    if time < t0 or time > t1:
         return
-    # Piecewise smoothstep through (t0, grab position), (key_1) ... (key_n).
-    prev_t = t0
-    prev_p = start_positions[tid]
-    position = prev_p
-    offset = key_offset[tid]
-    for k in range(key_count[tid]):
-        kt = key_times[offset + k]
-        kp = key_positions[offset + k]
-        if time <= kt:
-            u = wp.clamp((time - prev_t) / wp.max(kt - prev_t, 1.0e-6), 0.0, 1.0)
-            smooth = u * u * (3.0 - 2.0 * u)
-            position = prev_p + smooth * (kp - prev_p)
-            if k == 0:
-                # First leg: arc up over the collar instead of cutting straight
-                # across from wherever the lace was picked up.
-                position += wp.vec3(0.0, 0.0, lift_bulge[tid] * wp.sin(3.14159265 * u))
-            break
-        prev_t = kt
-        prev_p = kp
-        position = kp
-    xform = wp.transform(position, start_rotations[tid])
-    body = grab_bodies[tid]
-    body_q0[body] = xform
-    body_q1[body] = xform
+
+    up_u = wp.clamp((time - t0) / wp.max(ramp_up[tid], 1.0e-6), 0.0, 1.0)
+    down_u = wp.clamp((t1 - time) / wp.max(ramp_down[tid], 1.0e-6), 0.0, 1.0)
+    up_scale = up_u * up_u * (3.0 - 2.0 * up_u)
+    down_scale = down_u * down_u * (3.0 - 2.0 * down_u)
+    magnitude = force_magnitudes[tid] * wp.min(up_scale, down_scale)
+    force = magnitude * force_directions[tid] / float(grab_count[tid])
+    offset = grab_offset[tid]
+    for index in range(grab_count[tid]):
+        body_f[grab_bodies[offset + index]] += wp.spatial_vector(force, wp.vec3())
+    peak_forces[tid] = wp.max(peak_forces[tid], magnitude)
 
 
 class Example:
+    """Tighten and untie an authored shoelace knot.
+
+    Each frame updates a scalar clock, then a captured substep graph applies
+    open-loop force profiles, resolves contacts, and advances VBD. No lace pose
+    or velocity is used as a tracking target.
+    """
+
     def __init__(self, viewer, args):
         self.viewer = viewer
         self.frame_dt = 1.0 / FPS
         self.sim_dt = self.frame_dt / SIM_SUBSTEPS
         self.sim_time = 0.0
 
+        # -----------------------------
+        # Authored geometry
+        # -----------------------------
+        # curve.usd carries the knotted lace pose; collider.usd is the simplified
+        # shell the lace actually collides against; model.usd is display only.
         self.centerline, self.cable_radius = _load_usd_curve(CURVE_ASSET, "/World/Curve")
         collider_verts, collider_tris = _load_usd_mesh(COLLIDER_ASSET, "/World/Collider")
         visual_mesh, eyelet_mesh = _load_usd_visual_mesh(MODEL_ASSET, "/World/Model")
@@ -457,8 +450,13 @@ class Example:
         held = np.where(captured)[0]
         self.first_pin = int(held.min())
         self.last_pin = int(held.max())
-        self._collar_top_z = float(collider_verts[:, 2].max())
 
+        # -----------------------------
+        # Telemetry masks for the tests
+        # -----------------------------
+        # All non-pinned segments are dynamic, including the ones under a
+        # fingertip. The per-pickup masks blank the neighborhood of BOTH tail
+        # grabs, so the remote-shock metric measures transmitted motion only.
         self._seg_half = 0.5 * np.linalg.norm(np.diff(self.centerline, axis=0), axis=1)
         self.max_free_speed = 0.0
         self.max_joint_gap = 0.0
@@ -469,10 +467,11 @@ class Example:
         self.pickup_remote_peak_segment = np.full(2, -1, dtype=np.int32)
         self.pickup_remote_peak_time = np.zeros(2, dtype=np.float64)
         self._previous_curve_velocity = None
+        self.min_pulled_inv_mass_ratio = 1.0
+        self._tighten_initial_centers = None
+        self.tighten_peak_outward_displacement = np.zeros(2, dtype=np.float64)
         self._free_telemetry_mask = np.ones(len(self._seg_half), dtype=bool)
         self._free_telemetry_mask[self.first_pin : self.last_pin + 1] = False
-        for lo, hi in (LOOP_GRAB_LEFT, LOOP_GRAB_RIGHT, TAIL_GRAB_FIRST, TAIL_GRAB_SECOND):
-            self._free_telemetry_mask[min((lo + hi) // 2, len(self._seg_half) - 1)] = False
         self._pickup_telemetry_masks = []
         for _lo, _hi in (TAIL_GRAB_FIRST, TAIL_GRAB_SECOND):
             mask = self._free_telemetry_mask.copy()
@@ -481,7 +480,14 @@ class Example:
                 mask[max(0, other - PICKUP_TELEMETRY_NEIGHBORS) : other + PICKUP_TELEMETRY_NEIGHBORS + 1] = False
             self._pickup_telemetry_masks.append(mask)
 
+        # -----------------------------
+        # Shoe: collider, display meshes, foot, ground
+        # -----------------------------
+        # One kinematic body carries everything rigid. The collider shell is
+        # invisible and collidable; the two display meshes are visible and not.
         builder = newton.ModelBuilder(up_axis=newton.Axis.Z, gravity=GRAVITY)
+        # Declares the Dahl hysteresis attributes; defaults off so only the lace
+        # joints get them (values assigned after finalize()).
         newton.solvers.SolverVBD.register_custom_attributes(builder, dahl_defaults_enabled=False)
         builder.rigid_gap = CONTACT_GAP
         builder.default_shape_cfg.ke = CONTACT_KE
@@ -536,6 +542,9 @@ class Example:
         )
         builder.add_ground_plane(cfg=ground_cfg)
 
+        # -----------------------------
+        # Lace: a rod built in the knotted pose
+        # -----------------------------
         cable_cfg = newton.ModelBuilder.ShapeConfig(
             density=CABLE_DENSITY,
             collision_group=COLLISION_GROUP,
@@ -574,16 +583,22 @@ class Example:
             for shape in builder.body_shapes.get(body, []):
                 builder.add_shape_collision_filter_pair(int(shape), int(collider_shape))
 
+        # Adjacent capsules overlap by construction, not by collision; exempt the
+        # ones that always would (see _neighbor_filter_window) or the solver spends
+        # every step pushing the lace apart from itself.
         _filter_rod_neighbors(builder, self.cable_bodies, _neighbor_filter_window(self.centerline, self.cable_radius))
 
-        # Scripted "fingers": each move temporarily turns its grab segment
-        # kinematic and steers it along waypoints -- a rigid grip, like fingers.
+        # Scripted force profiles act on fully dynamic lace segments.
         self.moves = self._build_tighten_moves() + self._build_untie_moves()
-        self.move_state = [0] * len(self.moves)
         self.guided_duration = UNTIE_SECOND_END + UNTIE_HOLD + UNTIE_RELAX + UNTIE_SETTLE
 
+        # -----------------------------
+        # Finalize: model, Dahl attributes, solver
+        # -----------------------------
         builder.color()
         self.model = builder.finalize()
+        # Dahl hysteresis on the lace joints only -- the rate-independent
+        # inter-yarn friction of braided cord. Zero everywhere else.
         dahl_eps = np.zeros(self.model.joint_count, dtype=np.float32)
         dahl_tau = np.zeros(self.model.joint_count, dtype=np.float32)
         dahl_eps[self.cable_joints] = DAHL_MAX_STRAIN
@@ -605,34 +620,30 @@ class Example:
         self.control = self.model.control()
 
         device = self.model.device
-        self._orig_inv_mass = self.model.body_inv_mass.numpy().copy()
-        self._orig_inv_inertia = self.model.body_inv_inertia.numpy().copy()
-
-        # Flatten the move table for the driver kernel.
-        key_times, key_positions, key_offsets, key_counts = [], [], [], []
-        for move in self.moves:
-            key_offsets.append(len(key_times))
-            key_counts.append(len(move["keys"]) + 1)
-            # Reserved slot: filled at grab time with a point straight above the
-            # pickup, so every move lifts clear of the shoe before traveling.
-            key_times.append(move["t0"] + GRIP_CLOSE + 0.35 * (move["keys"][0][0] - move["t0"] - GRIP_CLOSE))
-            key_positions.append(wp.vec3())
-            for t, p in move["keys"]:
-                key_times.append(t)
-                key_positions.append(wp.vec3(*p))
-        self.key_offsets = key_offsets
-        self.move_bodies_wp = wp.array(
-            [self.cable_bodies[m["segment"]] for m in self.moves], dtype=wp.int32, device=device
+        self._pulled_bodies = np.asarray(
+            sorted({self.cable_bodies[segment] for move in self.moves for segment in move["segments"]}),
+            dtype=np.int32,
         )
-        self.move_t0_wp = wp.array([m["t0"] + GRIP_CLOSE for m in self.moves], dtype=wp.float32, device=device)
-        self.move_t1_wp = wp.array([m["keys"][-1][0] for m in self.moves], dtype=wp.float32, device=device)
-        self.key_offset_wp = wp.array(key_offsets, dtype=wp.int32, device=device)
-        self.key_count_wp = wp.array(key_counts, dtype=wp.int32, device=device)
-        self.key_times_wp = wp.array(key_times, dtype=wp.float32, device=device)
-        self.key_positions_wp = wp.array(key_positions, dtype=wp.vec3, device=device)
-        self.start_positions_wp = wp.zeros(len(self.moves), dtype=wp.vec3, device=device)
-        self.start_rotations_wp = wp.array([wp.quat_identity()] * len(self.moves), dtype=wp.quat, device=device)
-        self.lift_bulge_wp = wp.zeros(len(self.moves), dtype=wp.float32, device=device)
+        self._initial_pulled_inv_mass = self.model.body_inv_mass.numpy()[self._pulled_bodies].copy()
+
+        # -----------------------------
+        # Force schedule -> device arrays
+        # -----------------------------
+        grab_bodies = []
+        grab_offsets = []
+        for move in self.moves:
+            grab_offsets.append(len(grab_bodies))
+            grab_bodies.extend(self.cable_bodies[segment] for segment in move["segments"])
+        self.grab_bodies_wp = wp.array(grab_bodies, dtype=wp.int32, device=device)
+        self.grab_offsets_wp = wp.array(grab_offsets, dtype=wp.int32, device=device)
+        self.grab_counts_wp = wp.array([len(move["segments"]) for move in self.moves], dtype=wp.int32, device=device)
+        self.move_t0_wp = wp.array([m["t0"] for m in self.moves], dtype=wp.float32, device=device)
+        self.move_t1_wp = wp.array([m["t1"] for m in self.moves], dtype=wp.float32, device=device)
+        self.force_directions_wp = wp.array([m["direction"] for m in self.moves], dtype=wp.vec3, device=device)
+        self.force_magnitudes_wp = wp.array([m["force"] for m in self.moves], dtype=wp.float32, device=device)
+        self.force_ramp_up_wp = wp.array([m["ramp_up"] for m in self.moves], dtype=wp.float32, device=device)
+        self.force_ramp_down_wp = wp.array([m["ramp_down"] for m in self.moves], dtype=wp.float32, device=device)
+        self.peak_pull_forces_wp = wp.zeros(len(self.moves), dtype=wp.float32, device=device)
         # The lace's rest shape is a straight, untwisted cord: braided nylon
         # has no knot memory, and the authored knotted curve is only the
         # initial configuration. Collapse every joint's relative rest rotation
@@ -645,6 +656,9 @@ class Example:
         self.model.body_q.assign(rest)
         self.elapsed_wp = wp.zeros(1, dtype=wp.float32, device=device)
 
+        # -----------------------------
+        # Viewer and graph capture
+        # -----------------------------
         self.model.collide(self.state_0, self.contacts)
         self.viewer.set_model(self.model)
         _configure_rtx_scene(self.viewer, len(visual_mesh.indices) // 3, len(eyelet_mesh.indices) // 3)
@@ -654,78 +668,59 @@ class Example:
         self.capture()
 
     def _build_tighten_moves(self) -> list[dict]:
-        """Two fingers grab the bow loops and draw them apart to cinch the knot.
+        """Apply two opposing loads to the bow loops to cinch the knot.
 
-        Each grip takes the middle of its authored grab range and pulls it
-        across the shoe (the x axis; the shoe runs along y) with a toeward
-        bias and a slight lift so the loops clear the throat. The bias keeps
-        the released loops resting on the lacing: a loop that overhangs the
-        collar's mouth corner pours into the shoe once let go, and its weight
-        then drags lace through the slack wrap.
+        Each load points horizontally from the knot toward its loop's grab
+        region, so asymmetric authored loops are pulled along their own radial
+        directions.
         """
         mids = 0.5 * (self.centerline[:-1] + self.centerline[1:])
         knot = 0.5 * (mids[self.first_pin] + mids[self.last_pin])
         moves = []
         for lo, hi in (LOOP_GRAB_LEFT, LOOP_GRAB_RIGHT):
-            grab = (lo + hi) // 2
-            side = 1.0 if mids[grab][0] >= knot[0] else -1.0
-            outward = np.array((side, -0.35, 0.0))
+            segments = list(range(lo, min(hi, len(mids))))
+            outward = mids[segments].mean(axis=0) - knot
+            outward[2] = 0.0
             outward /= np.linalg.norm(outward)
-            target = mids[grab] + PULL_DISTANCE * outward + np.array((0.0, 0.0, PULL_LIFT))
             moves.append(
                 {
-                    "segment": int(grab),
+                    "segments": segments,
                     "t0": SETTLE_END,
-                    "keys": [
-                        (TIGHTEN_END, tuple(target)),  # draw the loop outward
-                        (RELEASE_TIME - LOOP_RELAX, tuple(target)),  # hold the tension
-                        (RELEASE_TIME, tuple(target - LOOP_RELAX_DISTANCE * outward)),  # relax, then open
-                    ],
+                    "t1": RELEASE_TIME,
+                    "direction": outward,
+                    "force": TIGHTEN_FORCE,
+                    "ramp_up": TIGHTEN_FORCE_RAMP,
+                    "ramp_down": RELEASE_TIME - TIGHTEN_END,
                 }
             )
-        for move in moves:
-            move["keys"] = [(float(t), np.asarray(p, dtype=np.float64)) for t, p in move["keys"]]
         return moves
 
     def _build_untie_moves(self) -> list[dict]:
-        """Pull each lace end out sideways to unravel the knot, one at a time.
+        """Apply outward loads to the lace ends to unravel the knot in sequence.
 
         The first pull draws its bight back through the wrap (undoing the
-        bow), the second slides the remaining half knot apart. Each draw is
-        budgeted from arc length: the free end must never come bar-taut
-        against the pinned lacing, because a kinematic grip always wins and
-        the stored stretch would whip the tail ballistically on release.
+        bow), and the second slides the remaining half knot apart.
         """
-        seg_len = np.linalg.norm(np.diff(self.centerline, axis=0), axis=1)
         mids = 0.5 * (self.centerline[:-1] + self.centerline[1:])
         knot = 0.5 * (mids[self.first_pin] + mids[self.last_pin])
         moves = []
-        for (lo, hi), (t0, t1), reserve in (
-            (TAIL_GRAB_FIRST, (UNTIE_FIRST_START, UNTIE_FIRST_END), UNTIE_RESERVE_FIRST),
-            (TAIL_GRAB_SECOND, (UNTIE_SECOND_START, UNTIE_SECOND_END), UNTIE_RESERVE_SECOND),
+        for (lo, hi), (t0, pull_end) in (
+            (TAIL_GRAB_FIRST, (UNTIE_FIRST_START, UNTIE_FIRST_END)),
+            (TAIL_GRAB_SECOND, (UNTIE_SECOND_START, UNTIE_SECOND_END)),
         ):
-            grab = min((lo + hi) // 2, len(mids) - 1)
-            if grab > self.last_pin:
-                arc = float(seg_len[self.last_pin + 1 : grab].sum())
-            else:
-                arc = float(seg_len[grab + 1 : self.first_pin].sum())
-            reach = max(arc - reserve, 0.05)
-            side = 1.0 if mids[grab][0] >= knot[0] else -1.0
+            segments = list(range(lo, min(hi, len(mids))))
+            side = 1.0 if mids[segments].mean(axis=0)[0] >= knot[0] else -1.0
             outward = np.array((side, -0.35, 0.15))
             outward /= np.linalg.norm(outward)
-            target = knot + reach * outward
             moves.append(
                 {
-                    "segment": int(grab),
+                    "segments": segments,
                     "t0": float(t0),
-                    "keys": [
-                        (float(t1), np.asarray(target, dtype=np.float64)),
-                        (float(t1 + UNTIE_HOLD), np.asarray(target, dtype=np.float64)),
-                        (
-                            float(t1 + UNTIE_HOLD + UNTIE_RELAX),
-                            np.asarray(target - UNTIE_RELAX_DISTANCE * outward, dtype=np.float64),
-                        ),
-                    ],
+                    "t1": float(pull_end + UNTIE_HOLD + UNTIE_RELAX),
+                    "direction": outward,
+                    "force": UNTIE_FORCE,
+                    "ramp_up": UNTIE_FORCE_RAMP,
+                    "ramp_down": UNTIE_RELAX,
                 }
             )
         return moves
@@ -752,54 +747,6 @@ class Example:
             gui._cam_speed = 0.5 * diagonal
             gui._cam_vel.fill(0.0)
 
-    def _set_grabbed(self, body: int, grabbed: bool, closing: float = 1.0) -> None:
-        """Set a lace segment's grip; ``closing`` in [0, 1] scales the hold.
-
-        While the fingers close (see ``GRIP_CLOSE``) the segment's inverse
-        mass blends toward kinematic and the position drive has not started
-        yet, so the joint stiffening around the pinch engages smoothly.
-        """
-        inv_mass = self.model.body_inv_mass.numpy()
-        inv_inertia = self.model.body_inv_inertia.numpy()
-        remain = (1.0 - closing) if grabbed else 1.0
-        inv_mass[body] = self._orig_inv_mass[body] * remain
-        inv_inertia[body] = self._orig_inv_inertia[body] * remain
-        self.model.body_inv_mass.assign(inv_mass)
-        self.model.body_inv_inertia.assign(inv_inertia)
-        self.solver.body_inv_mass_effective.assign(inv_mass)
-        self.solver.body_inv_inertia_effective.assign(inv_inertia)
-
-    def _update_drive(self) -> None:
-        elapsed = float(np.clip(self.sim_time, 0.0, self.guided_duration))
-        self.elapsed_wp.fill_(elapsed)
-
-        body_q = None
-        for index, move in enumerate(self.moves):
-            body = self.cable_bodies[move["segment"]]
-            if self.move_state[index] == 0 and elapsed >= move["t0"]:
-                if body_q is None:
-                    body_q = self.state_0.body_q.numpy()
-                starts = self.start_positions_wp.numpy()
-                starts[index] = body_q[body, :3]
-                self.start_positions_wp.assign(starts)
-                rotations = self.start_rotations_wp.numpy()
-                rotations[index] = body_q[body, 3:7]
-                self.start_rotations_wp.assign(rotations)
-                keys = self.key_positions_wp.numpy()
-                base = self.key_offsets[index]
-                grab_pos = body_q[body, :3]
-                keys[base] = (grab_pos[0], grab_pos[1], max(grab_pos[2] + 0.01, self._collar_top_z + 0.015))
-                self.key_positions_wp.assign(keys)
-                self._set_grabbed(body, True, closing=0.0)
-                self.move_state[index] = 1
-            elif self.move_state[index] == 1:
-                if elapsed >= move["keys"][-1][0]:
-                    self._set_grabbed(body, False)
-                    self.move_state[index] = 2
-                elif elapsed - move["t0"] <= GRIP_CLOSE + self.frame_dt:
-                    u = float(np.clip((elapsed - move["t0"]) / GRIP_CLOSE, 0.0, 1.0))
-                    self._set_grabbed(body, True, closing=u * u * (3.0 - 2.0 * u))
-
     def capture(self) -> None:
         self.graph = None
         if self.solver.device.is_cuda:
@@ -808,27 +755,33 @@ class Example:
             self.graph = capture.graph
 
     def simulate(self) -> None:
+        """Apply hand forces, collide, and solve for one simulation frame.
+
+        This is the body of the captured graph -- kernel launches only, no
+        allocation and no host reads. ``substep_offset`` evaluates the smooth
+        force envelopes within the frame.
+        """
         for substep in range(SIM_SUBSTEPS):
             self.state_0.clear_forces()
+            # Mouse picking, if the viewer has any.
             self.viewer.apply_forces(self.state_0)
             wp.launch(
-                _drive_moves,
+                _apply_pull_forces,
                 dim=len(self.moves),
                 inputs=[
-                    self.move_bodies_wp,
+                    self.grab_bodies_wp,
+                    self.grab_offsets_wp,
+                    self.grab_counts_wp,
                     self.move_t0_wp,
                     self.move_t1_wp,
-                    self.key_offset_wp,
-                    self.key_count_wp,
-                    self.key_times_wp,
-                    self.key_positions_wp,
-                    self.start_positions_wp,
-                    self.start_rotations_wp,
-                    self.lift_bulge_wp,
+                    self.force_directions_wp,
+                    self.force_magnitudes_wp,
+                    self.force_ramp_up_wp,
+                    self.force_ramp_down_wp,
                     self.elapsed_wp,
                     (substep + 1) * self.sim_dt,
-                    self.state_0.body_q,
-                    self.state_1.body_q,
+                    self.state_0.body_f,
+                    self.peak_pull_forces_wp,
                 ],
                 device=self.model.device,
             )
@@ -837,7 +790,7 @@ class Example:
             self.state_0, self.state_1 = self.state_1, self.state_0
 
     def step(self) -> None:
-        self._update_drive()
+        self.elapsed_wp.fill_(float(np.clip(self.sim_time, 0.0, self.guided_duration)))
         if self.graph:
             wp.capture_launch(self.graph)
         else:
@@ -851,13 +804,32 @@ class Example:
         self.viewer.end_frame()
 
     def test_post_step(self) -> None:
+        """Track dynamic safety metrics after each step."""
         body_q = self.state_0.body_q.numpy()
         if not np.isfinite(body_q).all():
             raise AssertionError(f"non-finite body transform at t={self.sim_time:.3f}")
         lace_q = body_q[self.cable_bodies]
+        if SETTLE_END <= self.sim_time <= TIGHTEN_END + self.frame_dt:
+            centers = np.stack(
+                (
+                    lace_q[LOOP_GRAB_LEFT[0] : LOOP_GRAB_LEFT[1], :3].mean(axis=0),
+                    lace_q[LOOP_GRAB_RIGHT[0] : LOOP_GRAB_RIGHT[1], :3].mean(axis=0),
+                )
+            )
+            if self._tighten_initial_centers is None:
+                self._tighten_initial_centers = centers.copy()
+            directions = np.asarray([move["direction"] for move in self.moves[:2]])
+            outward_displacement = np.sum((centers - self._tighten_initial_centers) * directions, axis=1)
+            self.tighten_peak_outward_displacement = np.maximum(
+                self.tighten_peak_outward_displacement, outward_displacement
+            )
         curve_velocity = self.state_0.body_qd.numpy()[self.cable_bodies, :3]
         speed = np.linalg.norm(curve_velocity, axis=1)
         self.max_free_speed = max(self.max_free_speed, float(speed[self._free_telemetry_mask].max()))
+        pulled_inv_mass = self.model.body_inv_mass.numpy()[self._pulled_bodies]
+        self.min_pulled_inv_mass_ratio = min(
+            self.min_pulled_inv_mass_ratio, float((pulled_inv_mass / self._initial_pulled_inv_mass).min())
+        )
         if self._previous_curve_velocity is not None:
             acceleration = np.linalg.norm((curve_velocity - self._previous_curve_velocity) / self.frame_dt, axis=1)
             for pickup, start in enumerate((UNTIE_FIRST_START, UNTIE_SECOND_START)):
@@ -891,6 +863,23 @@ class Example:
                 )
 
     def test_final(self) -> None:
+        """Verify the force-driven sequence remains stable and unties the lace."""
+        peak_pull_forces = self.peak_pull_forces_wp.numpy()
+        scheduled_forces = np.asarray([move["force"] for move in self.moves], dtype=np.float32)
+        if not np.allclose(peak_pull_forces, scheduled_forces, rtol=1.0e-3, atol=1.0e-5):
+            raise AssertionError(
+                f"hand did not apply the scheduled forces: expected={scheduled_forces.tolist()} N, "
+                f"actual={peak_pull_forces.tolist()} N"
+            )
+        if self.min_pulled_inv_mass_ratio < 0.999:
+            raise AssertionError(
+                f"pulled segment became kinematic: inverse-mass ratio={self.min_pulled_inv_mass_ratio:.3f}"
+            )
+        if float(self.tighten_peak_outward_displacement.min()) < MIN_TIGHTEN_OUTWARD_DISPLACEMENT:
+            raise AssertionError(
+                "tightening force did not move both bow loops outward: "
+                f"peak displacements={(self.tighten_peak_outward_displacement * 1000.0).round(1).tolist()} mm"
+            )
         # The lace must stay in the scene: nothing through the floor, nothing
         # flung away from the shoe.
         positions = self.state_0.body_q.numpy()[self.cable_bodies, :3]
@@ -927,7 +916,10 @@ class Example:
         apex = positions[(LOOP_GRAB_LEFT[0] + LOOP_GRAB_LEFT[1]) // 2]
         reach = float(np.linalg.norm(apex - knot))
         if reach < 0.052:
-            raise AssertionError(f"second bight never left the wrap: apex {reach * 1000:.0f} mm from knot")
+            raise AssertionError(
+                f"second bight never left the wrap: apex {reach * 1000:.0f} mm from knot; "
+                f"peak forces={peak_pull_forces.round(3).tolist()} N"
+            )
         free_positions = np.r_[positions[: self.first_pin], positions[self.last_pin + 1 :]]
         near = int((np.linalg.norm(free_positions - knot, axis=1) < 0.025).sum())
         if near > 65:
@@ -944,7 +936,7 @@ class Example:
         parser = newton.examples.create_parser()
         parser.add_argument("--contact-buffer", type=int, default=256, help="Per-body VBD rigid-contact capacity.")
         # Cover the whole schedule and the final drape.
-        parser.set_defaults(num_frames=690)
+        parser.set_defaults(num_frames=720)
         return parser
 
 
